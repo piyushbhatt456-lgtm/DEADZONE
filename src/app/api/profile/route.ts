@@ -21,8 +21,14 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function toPublicPlayer<T extends { playerToken: string }>(player: T) {
+  const { playerToken, ...publicPlayer } = player;
+  void playerToken;
+  return publicPlayer;
+}
+
 export async function GET(req: Request) {
-  const { player, isNewToken } = await getOrCreatePlayerFromRequest(req);
+  const { player } = await getOrCreatePlayerFromRequest(req);
 
   const challenges = await db
     .select()
@@ -53,21 +59,20 @@ export async function GET(req: Request) {
 
   const res = NextResponse.json({
     player: {
-      ...player,
+      ...toPublicPlayer(player),
       levelInfo: computeLevelFromXp(player.xp),
     },
     challenges,
     reconnectRoom: activeMemberships[0] ?? null,
   });
 
-  if (isNewToken) {
-    res.cookies.set(TOKEN_COOKIE, player.playerToken, {
-      httpOnly: false,
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365,
-      sameSite: "lax",
-    });
-  }
+  res.cookies.set(TOKEN_COOKIE, player.playerToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+  });
   return res;
 }
 
@@ -186,7 +191,7 @@ export async function PATCH(req: Request) {
 
   return NextResponse.json({
     player: {
-      ...updated,
+      ...toPublicPlayer(updated),
       levelInfo: computeLevelFromXp(updated.xp),
     },
     challenges,
