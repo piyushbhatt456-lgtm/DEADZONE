@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PROJECT DEADZONE — DAY MODE ☀️
 **Tagline:** *Enter. Fight. Survive.*
 
@@ -111,3 +112,7 @@ npm run start
   - [x] Daily, Weekly, and Seasonal contracts, Career Achievements, Friends system, Global Leaderboards, and Shareable Match Result Codes
 - [x] **PHASE 6: Polish & QA**
   - [x] Clean dark tactical UI/UX, interactive 3D showcase studio, graphics scalability (`Low`–`Ultra`), end-to-end API & combat verification
+=======
+# DEADZONE
+DeadZone is a fast-paced multiplayer shooting game featuring intense 5v5 battles, online and LAN multiplayer, social lobbies, real-time chat, emotes, and interactive gameplay. Team up with friends, develop strategies, compete against opponents, and fight your way to victory in an action-packed arena.
+>>>>>>> 136054117a154fa80cd56424a5f4f516c688347e
