@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   players,
@@ -215,32 +215,41 @@ export async function recordCombatProgress(params: {
     .from(playerChallenges)
     .where(eq(playerChallenges.playerId, p.id));
 
-  for (const ch of chList) {
-    if (ch.claimed) continue;
-    let inc = 0;
+  const challengeProgressUpdates = chList.flatMap((ch) => {
+    if (ch.claimed || ch.progress >= ch.target) return [];
+    let increment = 0;
     if (
       ch.challengeKey === "daily_eliminations_8" ||
       ch.challengeKey === "season_blackout_25"
     ) {
-      inc = params.killsDelta;
+      increment = params.killsDelta;
     } else if (ch.challengeKey === "daily_headshots_3") {
-      inc = params.headshotsDelta;
+      increment = params.headshotsDelta;
     } else if (ch.challengeKey === "daily_matches_2") {
-      inc = params.matchCompleted ? 1 : 0;
+      increment = params.matchCompleted ? 1 : 0;
     } else if (ch.challengeKey === "weekly_damage_2500") {
-      inc = params.damageDelta;
+      increment = params.damageDelta;
     } else if (ch.challengeKey === "weekly_wins_3") {
-      inc = params.matchWon ? 1 : 0;
+      increment = params.matchWon ? 1 : 0;
     }
+    if (increment <= 0) return [];
+    return [{ id: ch.id, progress: Math.min(ch.target, ch.progress + increment) }];
+  });
 
-    if (inc > 0 && ch.progress < ch.target) {
-      await db
-        .update(playerChallenges)
-        .set({
-          progress: Math.min(ch.target, ch.progress + inc),
-          updatedAt: new Date(),
-        })
-        .where(eq(playerChallenges.id, ch.id));
-    }
+  if (challengeProgressUpdates.length > 0) {
+    const progressCase = sql`CASE ${playerChallenges.id}
+      ${sql.join(
+        challengeProgressUpdates.map(({ id, progress }) => sql`WHEN ${id} THEN ${progress}`),
+        sql` `
+      )}
+      ELSE ${playerChallenges.progress}
+    END`;
+    await db
+      .update(playerChallenges)
+      .set({ progress: progressCase, updatedAt: new Date() })
+      .where(inArray(
+        playerChallenges.id,
+        challengeProgressUpdates.map((update) => update.id)
+      ));
   }
 }
