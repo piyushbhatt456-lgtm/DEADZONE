@@ -141,7 +141,6 @@ export const friendships = pgTable("friendships", {
   partyRoomCode: text("party_room_code"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
-  index("friendships_player_id_idx").on(table.playerId),
   index("friendships_friend_id_idx").on(table.friendId),
   index("friendships_player_friend_idx").on(table.playerId, table.friendId),
 ]);
