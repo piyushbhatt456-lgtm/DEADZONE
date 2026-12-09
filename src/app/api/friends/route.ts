@@ -9,31 +9,31 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const { player } = await getOrCreatePlayerFromRequest(req);
 
-  const links = await db
-    .select({
-      linkId: friendships.id,
-      friendId: players.id,
-      callsign: players.callsign,
-      avatarId: players.avatarId,
-      level: players.level,
-      kills: players.kills,
-      wins: players.wins,
-      lastSeenAt: players.lastSeenAt,
-      partyRoomCode: friendships.partyRoomCode,
-    })
-    .from(friendships)
-    .innerJoin(players, eq(friendships.friendId, players.id))
-    .where(eq(friendships.playerId, player.id));
-
-  // Incoming party invites sent by friends to this player
-  const incomingInvites = await db
-    .select({
-      fromCallsign: players.callsign,
-      partyRoomCode: friendships.partyRoomCode,
-    })
-    .from(friendships)
-    .innerJoin(players, eq(friendships.playerId, players.id))
-    .where(eq(friendships.friendId, player.id));
+  const [links, incomingInvites] = await Promise.all([
+    db
+      .select({
+        linkId: friendships.id,
+        friendId: players.id,
+        callsign: players.callsign,
+        avatarId: players.avatarId,
+        level: players.level,
+        kills: players.kills,
+        wins: players.wins,
+        lastSeenAt: players.lastSeenAt,
+        partyRoomCode: friendships.partyRoomCode,
+      })
+      .from(friendships)
+      .innerJoin(players, eq(friendships.friendId, players.id))
+      .where(eq(friendships.playerId, player.id)),
+    db
+      .select({
+        fromCallsign: players.callsign,
+        partyRoomCode: friendships.partyRoomCode,
+      })
+      .from(friendships)
+      .innerJoin(players, eq(friendships.playerId, players.id))
+      .where(eq(friendships.friendId, player.id)),
+  ]);
 
   // Active player directory for discovering teammates
   const recentPlayers = await db

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   matchHistory,
@@ -93,6 +93,17 @@ export async function POST(
     .select()
     .from(roomPlayers)
     .where(eq(roomPlayers.roomId, room.id));
+
+  const humanMemberIds = [...new Set(members.filter((member) => !member.isBot).map((member) => member.playerId))];
+  const humanLoadoutRows = humanMemberIds.length
+    ? await db
+        .select({ playerId: players.id, loadoutJson: players.loadoutJson })
+        .from(players)
+        .where(inArray(players.id, humanMemberIds))
+    : [];
+  const humanLoadouts = new Map(
+    humanLoadoutRows.map((row) => [row.playerId, row.loadoutJson])
+  );
 
   let me = members.find((m) => m.playerId === player.id);
   if (!me) {
@@ -244,32 +255,18 @@ export async function POST(
     throwable: string;
   }> {
     if (victim.isBot) return botKitFor(victim.playerId);
-    try {
-      const rows = await db
-        .select({ loadoutJson: players.loadoutJson })
-        .from(players)
-        .where(eq(players.id, victim.playerId))
-        .limit(1);
-      const lo = rows[0]?.loadoutJson;
-      return {
-        primary:
-          WEAPONS[victim.activeWeaponId]?.slot === "primary"
-            ? victim.activeWeaponId
-            : WEAPONS[lo?.primaryWeaponId]?.slot === "primary"
-              ? lo.primaryWeaponId
-              : "ar_vanguard",
-        secondary: WEAPONS[lo?.secondaryWeaponId]?.slot === "secondary" ? lo.secondaryWeaponId : "pi_talon",
-        melee: WEAPONS[lo?.meleeWeaponId]?.slot === "melee" ? lo.meleeWeaponId : "melee_knife",
-        throwable: WEAPONS[lo?.throwableId]?.slot === "throwable" ? lo.throwableId : "nade_frag",
-      };
-    } catch {
-      return {
-        primary: WEAPONS[victim.activeWeaponId]?.slot === "primary" ? victim.activeWeaponId : "ar_vanguard",
-        secondary: "pi_talon",
-        melee: "melee_knife",
-        throwable: "nade_frag",
-      };
-    }
+    const lo = humanLoadouts.get(victim.playerId);
+    return {
+      primary:
+        WEAPONS[victim.activeWeaponId]?.slot === "primary"
+          ? victim.activeWeaponId
+          : WEAPONS[lo?.primaryWeaponId]?.slot === "primary"
+            ? lo.primaryWeaponId
+            : "ar_vanguard",
+      secondary: WEAPONS[lo?.secondaryWeaponId]?.slot === "secondary" ? lo.secondaryWeaponId : "pi_talon",
+      melee: WEAPONS[lo?.meleeWeaponId]?.slot === "melee" ? lo.meleeWeaponId : "melee_knife",
+      throwable: WEAPONS[lo?.throwableId]?.slot === "throwable" ? lo.throwableId : "nade_frag",
+    };
   }
   async function spawnLootForVictim(victim: RoomMember) {
     // Practice range has no deaths that matter for loot economy — still allow it, it's fun.
