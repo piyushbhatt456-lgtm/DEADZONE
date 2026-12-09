@@ -320,19 +320,46 @@ export default function DeadzoneCommandCenter() {
   }, [nav, fetchRooms, fetchFriends, fetchLeaderboard, fetchProfile]);
 
   const patchProfile = async (payload: Record<string, unknown>) => {
-    const res = await fetch("/api/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      notify(data.error || "Update failed");
+    const previousPlayer = player;
+
+    // Optimistically update simple profile fields and mergeable preferences.
+    if (previousPlayer) {
+      const optimisticPlayer = { ...previousPlayer };
+      if (typeof payload.callsign === "string") {
+        optimisticPlayer.callsign = payload.callsign.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 16);
+      }
+      if (typeof payload.avatarId === "string") optimisticPlayer.avatarId = payload.avatarId;
+      if (typeof payload.operatorId === "string") optimisticPlayer.operatorId = payload.operatorId;
+      if (typeof payload.skinId === "string") optimisticPlayer.skinId = payload.skinId;
+      if (payload.loadout && typeof payload.loadout === "object") {
+        optimisticPlayer.loadoutJson = { ...optimisticPlayer.loadoutJson, ...(payload.loadout as typeof optimisticPlayer.loadoutJson) };
+      }
+      if (payload.settings && typeof payload.settings === "object") {
+        optimisticPlayer.settingsJson = { ...optimisticPlayer.settingsJson, ...(payload.settings as typeof optimisticPlayer.settingsJson) };
+      }
+      setPlayer(optimisticPlayer);
+    }
+
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (previousPlayer) setPlayer(previousPlayer);
+        notify(data.error || "Update failed");
+        return false;
+      }
+      setPlayer(data.player);
+      setChallenges(data.challenges || []);
+      return true;
+    } catch {
+      if (previousPlayer) setPlayer(previousPlayer);
+      notify("Connection failed. Your changes were rolled back.");
       return false;
     }
-    setPlayer(data.player);
-    setChallenges(data.challenges || []);
-    return true;
   };
 
   const handleDeployMatch = async (opts: {
@@ -906,6 +933,10 @@ export default function DeadzoneCommandCenter() {
                           <img
                             src={m.thumbnail}
                             alt={m.name}
+                            width={640}
+                            height={256}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent" />
