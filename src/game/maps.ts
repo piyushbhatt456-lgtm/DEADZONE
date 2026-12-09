@@ -1317,7 +1317,7 @@ export const MAPS: Record<string, MapSpec> = {
     name: "INDUSTRIAL CHAOS",
     subtitle: "Sector 04 Smelting & Logistics Complex",
     location: "Ural Heavy Foundry",
-    thumbnail: "/images/map-industrial.jpg",
+    thumbnail: "/images/map-industrial.svg",
     description:
       "Abandoned steel refinery featuring a central breach warehouse, rusted freight container yards, and dual elevated catwalks.",
     boundsHalfX: 42,
@@ -1554,7 +1554,7 @@ export const MAPS: Record<string, MapSpec> = {
     name: "DESERT OUTPOST",
     subtitle: "Forward Operating Base Helios",
     location: "Rub' al Khali Sector",
-    thumbnail: "/images/map-desert.jpg",
+    thumbnail: "/images/map-desert.svg",
     description:
       "Sun-scorched military garrison combining twin sniper watchtowers, a fortified command bunker, and Hesco tactical cover.",
     boundsHalfX: 44,
@@ -1791,7 +1791,7 @@ export const MAPS: Record<string, MapSpec> = {
     name: "NEON DISTRICT",
     subtitle: "Kowloon Hyper-Grid Ward 9",
     location: "Neo-Pacifica Metro",
-    thumbnail: "/images/map-neon.jpg",
+    thumbnail: "/images/map-neon.svg",
     description:
       "Sunlit futuristic metro arena featuring glowing holographic kiosks, rooftop terraces, and a central glass skybridge.",
     boundsHalfX: 40,

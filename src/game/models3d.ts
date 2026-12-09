@@ -2,35 +2,47 @@ import * as THREE from "three";
 import { OPERATORS, SKINS, WEAPONS } from "./catalog";
 import type { SurfaceMaterial } from "./maps";
 
-const textureCache = new Map<string, THREE.CanvasTexture>();
+interface SurfaceTextureSet {
+  color: THREE.CanvasTexture;
+  roughness: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+}
+
+const textureCache = new Map<string, SurfaceTextureSet>();
 const materialCache = new Map<string, THREE.MeshStandardMaterial>();
 
-function getProceduralTexture(kind: SurfaceMaterial): THREE.CanvasTexture {
+function getProceduralTexture(kind: SurfaceMaterial): SurfaceTextureSet {
   const cached = textureCache.get(kind);
   if (cached) return cached;
 
+  // High-resolution procedural fallback surfaces keep the game self-contained
+  // while authored GLB/PBR assets are being prepared.
+  const size = 512;
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d")!;
 
   if (kind === "concrete") {
-    ctx.fillStyle = "#525866";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1800; i++) {
-      const v = 65 + Math.floor(Math.random() * 40);
-      ctx.fillStyle = `rgb(${v},${v + 3},${v + 8})`;
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    ctx.fillStyle = "#555A60";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 6200; i++) {
+      const v = 66 + Math.floor(Math.random() * 44);
+      ctx.fillStyle = `rgba(${v},${v + 2},${v + 4},${0.18 + Math.random() * 0.32})`;
+      const grain = 1 + Math.random() * 3;
+      ctx.fillRect(Math.random() * size, Math.random() * size, grain, grain);
     }
-    ctx.strokeStyle = "rgba(20,24,32,0.35)";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(2, 2, 252, 252);
-    ctx.beginPath();
-    ctx.moveTo(0, 128);
-    ctx.lineTo(256, 128);
-    ctx.moveTo(128, 0);
-    ctx.lineTo(128, 256);
-    ctx.stroke();
+    ctx.strokeStyle = "rgba(20,24,28,0.22)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, size - 8, size - 8);
+    ctx.strokeStyle = "rgba(18,22,26,0.18)";
+    ctx.lineWidth = 1;
+    for (let y = 96; y < size; y += 160) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y + 3);
+      ctx.stroke();
+    }
   } else if (
     kind === "container_red" ||
     kind === "container_blue" ||
@@ -38,113 +50,159 @@ function getProceduralTexture(kind: SurfaceMaterial): THREE.CanvasTexture {
   ) {
     const base =
       kind === "container_red"
-        ? "#8B2626"
+        ? "#74302D"
         : kind === "container_blue"
-          ? "#1E426E"
-          : "#6D442B";
+          ? "#29445D"
+          : "#63452F";
     ctx.fillStyle = base;
-    ctx.fillRect(0, 0, 256, 256);
-    // Corrugated vertical steel ribs
-    for (let x = 0; x < 256; x += 16) {
-      ctx.fillStyle = "rgba(0,0,0,0.26)";
-      ctx.fillRect(x, 0, 5, 256);
-      ctx.fillStyle = "rgba(255,255,255,0.1)";
-      ctx.fillRect(x + 5, 0, 3, 256);
+    ctx.fillRect(0, 0, size, size);
+    for (let x = 0; x < size; x += 24) {
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.fillRect(x, 0, 7, size);
+      ctx.fillStyle = "rgba(255,255,255,0.09)";
+      ctx.fillRect(x + 7, 0, 3, size);
     }
-    // Weathering scratches
-    for (let i = 0; i < 240; i++) {
-      ctx.fillStyle = "rgba(35,25,20,0.28)";
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 6, 2);
+    for (let i = 0; i < 700; i++) {
+      ctx.strokeStyle = Math.random() > 0.5
+        ? "rgba(22,18,15,0.24)"
+        : "rgba(220,205,180,0.10)";
+      ctx.lineWidth = 1 + Math.random() * 2;
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 3 + Math.random() * 22, y - 1 + Math.random() * 3);
+      ctx.stroke();
     }
   } else if (kind === "metal" || kind === "steel_grate") {
-    ctx.fillStyle = "#363D49";
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = "#4D5768";
+    ctx.fillStyle = "#343A40";
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "rgba(125,137,148,0.28)";
     ctx.lineWidth = 2;
-    for (let i = -256; i < 256; i += 20) {
+    for (let i = -size; i < size; i += 28) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i + 256, 256);
+      ctx.lineTo(i + size, size);
       ctx.stroke();
       if (kind === "steel_grate") {
         ctx.beginPath();
-        ctx.moveTo(i + 256, 0);
-        ctx.lineTo(i, 256);
+        ctx.moveTo(i + size, 0);
+        ctx.lineTo(i, size);
         ctx.stroke();
       }
     }
-  } else if (kind === "sand" || kind === "sandstone") {
-    ctx.fillStyle = kind === "sand" ? "#C59B6D" : "#A9845B";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 8) {
-      ctx.fillStyle =
-        y % 16 === 0 ? "rgba(255,235,200,0.12)" : "rgba(90,60,30,0.1)";
-      ctx.fillRect(0, y, 256, 4);
+    for (let i = 0; i < 360; i++) {
+      ctx.fillStyle = "rgba(8,12,16,0.18)";
+      ctx.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 8, 1);
     }
-    for (let i = 0; i < 1400; i++) {
-      ctx.fillStyle =
-        Math.random() > 0.5
-          ? "rgba(245,220,185,0.2)"
-          : "rgba(110,75,40,0.2)";
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  } else if (kind === "sand" || kind === "sandstone") {
+    ctx.fillStyle = kind === "sand" ? "#B99A70" : "#927553";
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 5200; i++) {
+      const alpha = 0.08 + Math.random() * 0.2;
+      ctx.fillStyle = Math.random() > 0.5
+        ? `rgba(245,224,190,${alpha})`
+        : `rgba(75,54,35,${alpha})`;
+      ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 3, 1 + Math.random() * 3);
     }
   } else if (kind === "wood_crate") {
-    ctx.fillStyle = "#8C6239";
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = "#4A3219";
-    ctx.lineWidth = 5;
-    for (let y = 0; y < 256; y += 42) {
+    ctx.fillStyle = "#795B3E";
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = "#463523";
+    ctx.lineWidth = 7;
+    for (let y = 0; y < size; y += 76) {
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(256, y);
+      ctx.lineTo(size, y + 2);
       ctx.stroke();
     }
-    ctx.lineWidth = 14;
-    ctx.strokeRect(10, 10, 236, 236);
+    ctx.strokeStyle = "rgba(28,22,16,0.55)";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(18, 18, size - 36, size - 36);
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(12, 12);
-    ctx.lineTo(244, 244);
+    ctx.moveTo(24, 24);
+    ctx.lineTo(size - 24, size - 24);
+    ctx.moveTo(size - 24, 24);
+    ctx.lineTo(24, size - 24);
     ctx.stroke();
   } else if (kind === "hazard_barrel") {
-    ctx.fillStyle = "#B91C1C";
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = "#FACC15";
-    ctx.fillRect(0, 92, 256, 72);
-    ctx.fillStyle = "#18181B";
-    for (let x = -64; x < 256; x += 48) {
+    ctx.fillStyle = "#8D2925";
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = "#D3AE39";
+    ctx.fillRect(0, 184, size, 136);
+    ctx.fillStyle = "#222326";
+    for (let x = -128; x < size; x += 96) {
       ctx.beginPath();
-      ctx.moveTo(x, 92);
-      ctx.lineTo(x + 24, 92);
-      ctx.lineTo(x + 48, 164);
-      ctx.lineTo(x + 24, 164);
+      ctx.moveTo(x, 184);
+      ctx.lineTo(x + 48, 184);
+      ctx.lineTo(x + 96, 320);
+      ctx.lineTo(x + 48, 320);
       ctx.closePath();
       ctx.fill();
     }
   } else {
-    // Neon district cyber surfaces
-    ctx.fillStyle = kind === "neon_asphalt" ? "#101322" : "#161B2E";
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = kind === "neon_asphalt" ? "#171B24" : "#202632";
+    ctx.fillRect(0, 0, size, size);
     ctx.strokeStyle =
       kind === "neon_magenta"
-        ? "rgba(236,72,153,0.65)"
-        : "rgba(0,229,255,0.45)";
+        ? "rgba(195,74,132,0.38)"
+        : "rgba(64,158,177,0.32)";
     ctx.lineWidth = 2;
-    for (let i = 0; i <= 256; i += 32) {
+    for (let i = 0; i <= size; i += 64) {
       ctx.beginPath();
       ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
+      ctx.lineTo(i, size);
       ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
+      ctx.lineTo(size, i);
       ctx.stroke();
     }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  textureCache.set(kind, tex);
-  return tex;
+  // Subtle grain and weathering break up large flat surfaces.
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = Math.random() > 0.5
+      ? "rgba(235,238,240,0.045)"
+      : "rgba(8,10,12,0.055)";
+    const grain = 1 + Math.random() * 2;
+    ctx.fillRect(Math.random() * size, Math.random() * size, grain, grain);
+  }
+
+  const color = new THREE.CanvasTexture(canvas);
+  color.wrapS = THREE.RepeatWrapping;
+  color.wrapT = THREE.RepeatWrapping;
+  color.colorSpace = THREE.SRGBColorSpace;
+
+  // Grayscale fallback maps add surface-response variation without external files.
+  const source = ctx.getImageData(0, 0, size, size);
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const roughCtx = roughCanvas.getContext("2d")!;
+  const roughImage = roughCtx.createImageData(size, size);
+  for (let i = 0; i < source.data.length; i += 4) {
+    const luminance =
+      source.data[i] * 0.2126 +
+      source.data[i + 1] * 0.7152 +
+      source.data[i + 2] * 0.0722;
+    const value = Math.max(
+      0,
+      Math.min(255, luminance + (Math.random() - 0.5) * 28)
+    );
+    roughImage.data[i] = value;
+    roughImage.data[i + 1] = value;
+    roughImage.data[i + 2] = value;
+    roughImage.data[i + 3] = 255;
+  }
+  roughCtx.putImageData(roughImage, 0, 0);
+  const roughness = new THREE.CanvasTexture(roughCanvas);
+  roughness.wrapS = THREE.RepeatWrapping;
+  roughness.wrapT = THREE.RepeatWrapping;
+  const bump = roughness.clone();
+
+  const maps = { color, roughness, bump };
+  textureCache.set(kind, maps);
+  return maps;
 }
 
 export function getMapBlockMaterial(
@@ -156,27 +214,38 @@ export function getMapBlockMaterial(
   const existing = materialCache.get(key);
   if (existing) return existing;
 
-  const tex = getProceduralTexture(kind);
-  let roughness = 0.72;
-  let metalness = 0.2;
+  const textures = getProceduralTexture(kind);
+  let roughness = 0.82;
+  let metalness = 0.08;
+  let bumpScale = 0.022;
 
-  if (
-    kind === "metal" ||
-    kind === "steel_grate" ||
-    kind.startsWith("container_")
-  ) {
-    roughness = 0.45;
-    metalness = 0.68;
+  if (kind === "metal" || kind === "steel_grate") {
+    roughness = 0.62;
+    metalness = 0.72;
+    bumpScale = 0.012;
+  } else if (kind.startsWith("container_")) {
+    roughness = 0.7;
+    metalness = 0.55;
+    bumpScale = 0.018;
   } else if (kind === "sand" || kind === "sandstone") {
-    roughness = 0.92;
-    metalness = 0.05;
+    roughness = 0.96;
+    metalness = 0.01;
+    bumpScale = 0.035;
+  } else if (kind === "wood_crate") {
+    roughness = 0.88;
+    metalness = 0.02;
+    bumpScale = 0.028;
   } else if (kind === "neon_asphalt" || kind === "glass_tech") {
-    roughness = 0.22;
-    metalness = 0.78;
+    roughness = 0.48;
+    metalness = 0.38;
+    bumpScale = 0.01;
   }
 
   const mat = new THREE.MeshStandardMaterial({
-    map: tex,
+    map: textures.color,
+    roughnessMap: textures.roughness,
+    bumpMap: textures.bump,
+    bumpScale,
     roughness,
     metalness,
     emissive: emissiveHex ? new THREE.Color(emissiveHex) : new THREE.Color(0x000000),

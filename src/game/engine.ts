@@ -475,7 +475,7 @@ export class DeadzoneGameEngine {
     this.skinId = opts.skinId;
     this.loadout = opts.loadout;
     this.settings = opts.settings;
-    this.thirdPerson = opts.settings.thirdPersonDefault;
+    this.thirdPerson = false;
     this.onHudUpdate = opts.onHudUpdate;
 
     if (this.isPracticeRange) {
@@ -516,7 +516,7 @@ export class DeadzoneGameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.32;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = opts.settings.graphicsPreset !== "Low";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.autoClear = false;
@@ -539,8 +539,8 @@ export class DeadzoneGameEngine {
       0.02,
       10
     );
-    const fpAmbient = new THREE.HemisphereLight("#E2E8F0", "#1E293B", 1.35);
-    const fpDir = new THREE.DirectionalLight("#FFFFFF", 1.6);
+    const fpAmbient = new THREE.HemisphereLight("#DCE3EA", "#111820", 0.9);
+    const fpDir = new THREE.DirectionalLight("#FFFFFF", 1.25);
     fpDir.position.set(1.5, 3, 2);
     this.muzzleLight = new THREE.PointLight("#FFB74D", 0, 6);
     this.scene.add(this.muzzleLight);
@@ -687,12 +687,22 @@ export class DeadzoneGameEngine {
       floorMat.map.needsUpdate = true;
       floorMat.map.repeat.set(26, 26);
       floorMat.map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      if (floorMat.roughnessMap) {
+        floorMat.roughnessMap = floorMat.roughnessMap.clone();
+        floorMat.roughnessMap.repeat.set(26, 26);
+        floorMat.roughnessMap.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      }
+      if (floorMat.bumpMap) {
+        floorMat.bumpMap = floorMat.bumpMap.clone();
+        floorMat.bumpMap.repeat.set(26, 26);
+        floorMat.bumpMap.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      }
     }
     floorMat.roughness = Math.min(1, floorMat.roughness + 0.08);
     // Slight color variation per map for photographic feel
-    if (this.mapSpec.id === "desert_outpost") floorMat.color = new THREE.Color("#E8C79A");
-    else if (this.mapSpec.id === "neon_district") floorMat.color = new THREE.Color("#C9D4FF");
-    else floorMat.color = new THREE.Color("#D7DCE6");
+    if (this.mapSpec.id === "desert_outpost") floorMat.color = new THREE.Color("#C9A77A");
+    else if (this.mapSpec.id === "neon_district") floorMat.color = new THREE.Color("#858A9B");
+    else floorMat.color = new THREE.Color("#92979B");
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(
         this.mapSpec.boundsHalfX * 2 + 6,
@@ -1187,9 +1197,6 @@ export class DeadzoneGameEngine {
       this.startReload();
     } else if (code === "KeyI") {
       this.inspectTimer = 2.0;
-    } else if (code === "KeyP") {
-      this.thirdPerson = !this.thirdPerson;
-      if (this.localTpRig) this.localTpRig.root.visible = this.thirdPerson;
     } else if (code === "KeyT" && this.isPracticeRange) {
       this.startTargetTrial();
     } else if (code === "KeyF") {
