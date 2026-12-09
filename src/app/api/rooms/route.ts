@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   multiplayerRooms,
@@ -62,14 +62,20 @@ export async function GET(req: Request) {
     .orderBy(desc(multiplayerRooms.updatedAt))
     .limit(30);
 
-  const enriched = await Promise.all(
-    rooms.map(async (r) => {
-      const members = await db
-        .select()
-        .from(roomPlayers)
-        .where(eq(roomPlayers.roomId, r.id));
+  const roomIds = rooms.map((room) => room.id);
+  const allMembers = roomIds.length
+    ? await db.select().from(roomPlayers).where(inArray(roomPlayers.roomId, roomIds))
+    : [];
+  const membersByRoom = new Map<number, typeof allMembers>();
+  for (const member of allMembers) {
+    const group = membersByRoom.get(member.roomId) ?? [];
+    group.push(member);
+    membersByRoom.set(member.roomId, group);
+  }
 
-      const aliveCutoff = Date.now() - 35_000;
+  const aliveCutoff = Date.now() - 35_000;
+  const enriched = rooms.map((r) => {
+      const members = membersByRoom.get(r.id) ?? [];
       const activeHumans = members.filter(
         (m) => !m.isBot && m.lastHeartbeatAt.getTime() > aliveCutoff
       );
@@ -110,8 +116,7 @@ export async function GET(req: Request) {
         durationSec: r.durationSec,
         updatedAt: r.updatedAt,
       };
-    })
-  );
+    });
 
   const filtered = networkFilter === "lan"
     ? enriched.filter((r) => r.isLan)
@@ -195,12 +200,20 @@ export async function POST(req: Request) {
       .orderBy(desc(multiplayerRooms.updatedAt))
       .limit(8);
 
+    const openRoomIds = openRooms.map((room) => room.id);
+    const openRoomMembers = openRoomIds.length
+      ? await db.select().from(roomPlayers).where(inArray(roomPlayers.roomId, openRoomIds))
+      : [];
+    const membersByOpenRoom = new Map<number, typeof openRoomMembers>();
+    for (const member of openRoomMembers) {
+      const group = membersByOpenRoom.get(member.roomId) ?? [];
+      group.push(member);
+      membersByOpenRoom.set(member.roomId, group);
+    }
+
     for (const candidate of openRooms) {
       if (candidate.worldStateJson?.isPracticeRange) continue;
-      const members = await db
-        .select()
-        .from(roomPlayers)
-        .where(eq(roomPlayers.roomId, candidate.id));
+      const members = membersByOpenRoom.get(candidate.id) ?? [];
       const activeHumans = members.filter(
         (m) => !m.isBot && Date.now() - m.lastHeartbeatAt.getTime() < 35_000
       ).length;
