@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { friendships, players } from "@/db/schema";
 import { getOrCreatePlayerFromRequest } from "@/lib/server-auth";
@@ -9,10 +9,12 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const { player } = await getOrCreatePlayerFromRequest(req);
 
-  const links = await db
+  // Fetch both friendship directions in one round trip.
+  const friendshipRows = await db
     .select({
+      playerId: friendships.playerId,
+      friendId: friendships.friendId,
       linkId: friendships.id,
-      friendId: players.id,
       callsign: players.callsign,
       avatarId: players.avatarId,
       level: players.level,
@@ -22,18 +24,38 @@ export async function GET(req: Request) {
       partyRoomCode: friendships.partyRoomCode,
     })
     .from(friendships)
-    .innerJoin(players, eq(friendships.friendId, players.id))
-    .where(eq(friendships.playerId, player.id));
+    .innerJoin(
+      players,
+      or(
+        eq(friendships.friendId, players.id),
+        eq(friendships.playerId, players.id)
+      )
+    )
+    .where(
+      or(
+        eq(friendships.playerId, player.id),
+        eq(friendships.friendId, player.id)
+      )
+    );
+
+  const links = friendshipRows
+    .filter((row) => row.playerId === player.id)
+    .map(({ linkId, friendId, callsign, avatarId, level, kills, wins, lastSeenAt, partyRoomCode }) => ({
+      linkId,
+      friendId,
+      callsign,
+      avatarId,
+      level,
+      kills,
+      wins,
+      lastSeenAt,
+      partyRoomCode,
+    }));
 
   // Incoming party invites sent by friends to this player
-  const incomingInvites = await db
-    .select({
-      fromCallsign: players.callsign,
-      partyRoomCode: friendships.partyRoomCode,
-    })
-    .from(friendships)
-    .innerJoin(players, eq(friendships.playerId, players.id))
-    .where(eq(friendships.friendId, player.id));
+  const incomingInvites = friendshipRows
+    .filter((row) => row.friendId === player.id)
+    .map(({ callsign, partyRoomCode }) => ({ fromCallsign: callsign, partyRoomCode }));
 
   // Active player directory for discovering teammates
   const recentPlayers = await db
