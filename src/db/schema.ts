@@ -7,6 +7,7 @@ import {
   doublePrecision,
   timestamp,
   jsonb,
+  index,
 } from "drizzle-orm/pg-core";
 
 export interface LoadoutConfig {
@@ -126,7 +127,11 @@ export const players = pgTable("players", {
   settingsJson: jsonb("settings_json").$type<PlayerSettingsConfig>().notNull(),
   lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("players_callsign_idx").on(table.callsign),
+  index("players_xp_kills_idx").on(table.xp.desc(), table.kills.desc()),
+  index("players_last_seen_idx").on(table.lastSeenAt.desc()),
+]);
 
 export const friendships = pgTable("friendships", {
   id: serial("id").primaryKey(),
@@ -135,7 +140,11 @@ export const friendships = pgTable("friendships", {
   status: text("status").notNull().default("accepted"),
   partyRoomCode: text("party_room_code"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("friendships_player_id_idx").on(table.playerId),
+  index("friendships_friend_id_idx").on(table.friendId),
+  index("friendships_player_friend_idx").on(table.playerId, table.friendId),
+]);
 
 export const playerChallenges = pgTable("player_challenges", {
   id: serial("id").primaryKey(),
@@ -151,7 +160,9 @@ export const playerChallenges = pgTable("player_challenges", {
   rewardCosmetic: text("reward_cosmetic"),
   claimed: boolean("claimed").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("player_challenges_player_id_idx").on(table.playerId),
+]);
 
 export const multiplayerRooms = pgTable("multiplayer_rooms", {
   id: serial("id").primaryKey(),
@@ -174,7 +185,10 @@ export const multiplayerRooms = pgTable("multiplayer_rooms", {
   worldStateJson: jsonb("world_state_json").$type<RoomWorldState>().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("rooms_public_status_updated_idx").on(table.isPublic, table.status, table.updatedAt.desc()),
+  index("rooms_public_mode_status_updated_idx").on(table.isPublic, table.gameMode, table.status, table.updatedAt.desc()),
+]);
 
 export const roomPlayers = pgTable("room_players", {
   id: serial("id").primaryKey(),
@@ -205,7 +219,10 @@ export const roomPlayers = pgTable("room_players", {
   lastSeq: integer("last_seq").notNull().default(0),
   lastShotAtMs: doublePrecision("last_shot_at_ms").notNull().default(0),
   lastHeartbeatAt: timestamp("last_heartbeat_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("room_players_room_id_idx").on(table.roomId),
+  index("room_players_player_id_idx").on(table.playerId),
+]);
 
 export const roomEvents = pgTable("room_events", {
   id: serial("id").primaryKey(),
@@ -217,7 +234,9 @@ export const roomEvents = pgTable("room_events", {
   headshot: boolean("headshot").notNull().default(false),
   payloadJson: jsonb("payload_json").$type<Record<string, unknown>>().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("room_events_room_id_id_idx").on(table.roomId, table.id),
+]);
 
 export const matchHistory = pgTable("match_history", {
   id: serial("id").primaryKey(),
@@ -243,4 +262,7 @@ export const matchHistory = pgTable("match_history", {
     >()
     .notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => [
+  index("match_history_room_code_idx").on(table.roomCode),
+  index("match_history_created_at_idx").on(table.createdAt.desc()),
+]);
